@@ -1,0 +1,51 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+group = 'br.com.lanternsrevival'
+version = '0.7.1-dev'
+archivesBaseName = 'lanterns-revival'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            mods { lanterns_revival { source sourceSets.main } }
+        }
+        client {}
+        server { args '--nogui' }
+    }
+}
+
+repositories {
+    maven { url = "https://cursemaven.com" }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.2.0'
+    implementation fg.deobf(files('libs/curios-forge-5.14.1+1.20.1.jar')) // Curios API 5.14.1 supplied for Forge 1.20.1
+}
+
+jar {
+    manifest {
+        attributes([
+            'Specification-Title': 'lanterns_revival',
+            'Specification-Vendor': 'Lanterns Revival',
+            'Specification-Version': '1',
+            'Implementation-Title': project.name,
+            'Implementation-Version': project.jar.archiveVersion,
+            'Implementation-Vendor': 'Lanterns Revival'
+        ])
+    }
+}
+
+jar.finalizedBy('reobfJar')

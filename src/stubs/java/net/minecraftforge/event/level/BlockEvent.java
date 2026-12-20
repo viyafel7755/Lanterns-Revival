@@ -1,0 +1,1 @@
+package net.minecraftforge.event.level; import net.minecraft.world.entity.player.Player; import net.minecraft.world.level.block.state.BlockState; public class BlockEvent { public static class BreakEvent { public Player getPlayer(){return new Player();} public BlockState getState(){return new BlockState();} } }
