@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'br.com.lanternsrevival'
-version = '0.7.1-dev'
+version = '0.8.0-dev'
 archivesBaseName = 'lanterns-revival'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)

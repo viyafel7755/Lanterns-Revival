@@ -20,7 +20,7 @@ public final class NetworkHandler {
                     net.minecraftforge.network.NetworkEvent.Context context = contextSupplier.get();
                     context.enqueueWork(() -> {
                         if (context.getSender() != null) {
-                            LanternsRevival.activateBlueRingFromCurios(context.getSender());
+                            LanternsRevival.toggleBlueRingFromCurios(context.getSender());
                         }
                     });
                     context.setPacketHandled(true);

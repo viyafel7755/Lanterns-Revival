@@ -32,9 +32,20 @@
 - Atualizada a dependência declarada em `mods.toml` para exigir Curios 5.14.1 ou superior.
 - Mantida a ativação manual pela tecla V, a validação no servidor e o anel equipado no slot `ring`.
 
-## Não lançado (Etapa 0 — base compilável, sem mudanças de mecânica)
+## 0.8.0-dev
+- **Entrega em meteoro**: anel e bateria caem do céu com rastro de partículas na cor da Tropa, param à frente do jogador, flutuam cerca de 1,5 s e são entregues. A queda é simulada por partículas e o item real surge só no ponto de parada (entidades de item travariam em terreno). Tempo limite de segurança aumentado para 20 s.
+- **Tecla V liga e desliga o anel**. Ligar custa 100 de energia; desligar é gratuito. O anel desliga sozinho ao sair do slot da Curios.
+- **Imunidade de 10 segundos removida** (código, mensagens, tooltip e documentação).
+- **Energia base do anel: 10000** (anéis antigos mantêm a energia salva).
+- **Bateria reutilizável**: recarrega o anel por completo, não é mais consumida e tem cooldown de 5 minutos (guardado na bateria, com overlay de cooldown e tempo no tooltip). Com o anel cheio, nada é gasto.
+- **Juramento da Tropa** na barra de ação, na cor do anel, ao recarregar (4 linhas, uma a cada 2 s). Texto original nos arquivos de idioma, trocável.
+- Novo "tema por tropa" (`CorpsTheme`) com cor e chaves do juramento; hoje só a Azul está registrada.
+- Novo comando de teste `/lanterns resetar`.
+- Versão atualizada para 0.8.0-dev.
+
+## 0.7.1-dev — Etapa 0 (base compilável)
 - Corrigido o import de `StringArgumentType` (Brigadier: `com.mojang.brigadier.arguments`).
 - `sendParticles` agora é chamado em `ServerLevel` (a classe `Level` não possui esse método).
 - Adicionado workflow do GitHub Actions para gerar o `.jar`.
-- README e CHANGELOG: removidas sequências `\n` literais e corrigida a menção aos modos Apoio/Escudo/Construto, que não existem no código.
-- Ainda não compilado nem testado no Minecraft.
+- README e CHANGELOG: removidas sequências `\n` literais.
+- Testado no Minecraft pelo usuário: entrega, slot da Curios, tecla V e bateria funcionaram.

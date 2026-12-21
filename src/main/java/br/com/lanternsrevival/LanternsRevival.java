@@ -10,7 +10,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -20,11 +19,14 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import br.com.lanternsrevival.registry.ModItems;
 import br.com.lanternsrevival.items.BlueLanternRingItem;
 import br.com.lanternsrevival.network.NetworkHandler;
-import top.theillusivec4.curios.api.CuriosApi;
+import br.com.lanternsrevival.corps.CorpsTheme;
+import br.com.lanternsrevival.delivery.MeteorDelivery;
+import br.com.lanternsrevival.oath.OathDisplay;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import java.util.Locale;
@@ -40,16 +42,13 @@ public final class LanternsRevival {
     private static final String DATA_KEY = "lanterns_revival.affinity.";
     private static final String CHOSEN_KEY = "lanterns_revival.chosen";
     private static final String NOTICE_KEY = "lanterns_revival.notice_sent";
-    private static final String DELIVERY_OWNER = "lanterns_revival.delivery_owner";
-    private static final String DELIVERY_ITEM = "lanterns_revival.delivery_item";
     private static final String BLUE_REWARD_KEY = "lanterns_revival.blue_reward_granted";
     private static final String BLUE_DELIVERY_STARTED = "lanterns_revival.blue_delivery_started";
     private static final String BLUE_DELIVERY_TICKS = "lanterns_revival.blue_delivery_ticks";
     private static final String BLUE_RING_DELIVERED = "lanterns_revival.blue_ring_delivered";
     private static final String BLUE_BATTERY_DELIVERED = "lanterns_revival.blue_battery_delivered";
-    private static final String BLUE_IMMUNITY_TICKS = "lanterns_revival.blue_immunity_ticks";
-    private static final int DELIVERY_FALLBACK_TICKS = 200;
-    private static final int RING_IMMUNITY_TICKS = 200;
+    private static final String BLUE_RING_ACTIVE = "lanterns_revival.blue_ring_active";
+    private static final int DELIVERY_FALLBACK_TICKS = 400;
     private static final int RECRUITMENT_THRESHOLD = 12;
     private static final int MIN_LEAD = 3;
     private static final String[][] CORPS = {
@@ -86,7 +85,24 @@ public final class LanternsRevival {
                                 })
                                 .executes(context -> chooseSpecific(
                                         context.getSource().getPlayerOrException(),
-                                        StringArgumentType.getString(context, "tropa"))))));
+                                        StringArgumentType.getString(context, "tropa")))))
+                .then(Commands.literal("resetar")
+                        .executes(context -> resetBlueDelivery(context.getSource().getPlayerOrException()))));
+    }
+
+    /** Test helper: clears the Blue delivery and ring state so the delivery can be seen again. */
+    private static int resetBlueDelivery(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData();
+        data.remove(BLUE_REWARD_KEY);
+        data.remove(BLUE_DELIVERY_STARTED);
+        data.remove(BLUE_DELIVERY_TICKS);
+        data.remove(BLUE_RING_DELIVERED);
+        data.remove(BLUE_BATTERY_DELIVERED);
+        data.remove(BLUE_RING_ACTIVE);
+        MeteorDelivery.clear(player.getUUID());
+        OathDisplay.clear(player.getUUID());
+        player.sendSystemMessage(Component.literal("§6[Lanterns Revival] §fEntrega da Tropa Azul reiniciada. Use /lanterns escolher azul para recebê-la de novo."));
+        return 1;
     }
 
     private static int chooseAutomatically(ServerPlayer player) {
@@ -153,7 +169,7 @@ public final class LanternsRevival {
             } else {
                 player.sendSystemMessage(Component.literal("§bO conjunto Azul já foi entregue ou está a caminho."));
             }
-            player.sendSystemMessage(Component.literal("§bPoderes disponíveis nesta versão: passiva de Esperança e ativação do Anel Azul pela tecla V, após equipá-lo."));
+            player.sendSystemMessage(Component.literal("§bPoderes disponíveis nesta versão: passiva de Esperança e liga/desliga do Anel Azul pela tecla V, após equipá-lo."));
         } else {
             player.sendSystemMessage(Component.literal("§7A seleção foi registrada. Os poderes e equipamentos desta Tropa ainda serão implementados; nesta versão, somente a Tropa Azul possui habilidades jogáveis."));
         }
@@ -192,10 +208,6 @@ public final class LanternsRevival {
         if (!(event.getEntity() instanceof Player)) return;
         Player player = (Player) event.getEntity();
         CompoundTag data = player.getPersistentData();
-        if (data.getInt(BLUE_IMMUNITY_TICKS) > 0) {
-            event.setCanceled(true);
-            return;
-        }
         if ("blue".equals(data.getString(CHOSEN_KEY))) event.setAmount(event.getAmount() * 0.85F);
     }
 
@@ -233,81 +245,69 @@ public final class LanternsRevival {
         data.putBoolean(BLUE_DELIVERY_STARTED, true);
         data.putInt(BLUE_DELIVERY_TICKS, 0);
 
-        Vec3 origin = player.position().add(player.getLookAngle().scale(8.0)).add(0, 1.8, 0);
-        spawnDeliveryItem(player, new ItemStack(ModItems.BLUE_LANTERN_RING.get()), origin, "ring");
-        spawnDeliveryItem(player, new ItemStack(ModItems.BLUE_LANTERN_BATTERY.get()), origin.add(0, 0.7, 0), "battery");
+        ItemStack ring = new ItemStack(ModItems.BLUE_LANTERN_RING.get());
+        BlueLanternRingItem.setEnergy(ring, BlueLanternRingItem.MAX_ENERGY);
+        ItemStack battery = new ItemStack(ModItems.BLUE_LANTERN_BATTERY.get());
+        MeteorDelivery.launch(player, List.of(
+                new MeteorDelivery.Parcel("ring", ring, -0.45),
+                new MeteorDelivery.Parcel("battery", battery, 0.45)));
         player.level().playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE,
                 SoundSource.PLAYERS, 0.9F, 1.25F);
-        player.sendSystemMessage(Component.literal("§bUm brilho azul surge à distância. O Anel e a Bateria estão vindo até você..."));
+        player.sendSystemMessage(Component.literal("§bUm brilho azul rasga o céu. O Anel e a Bateria estão caindo até você..."));
     }
 
-    private static void spawnDeliveryItem(Player player, ItemStack stack, Vec3 position, String kind) {
-        if (stack.getItem() instanceof BlueLanternRingItem) {
-            BlueLanternRingItem.setEnergy(stack, BlueLanternRingItem.MAX_ENERGY);
-        }
-        ItemEntity entity = new ItemEntity(player.level(), position.x, position.y, position.z, stack);
-        entity.setNoGravity(true);
-        entity.setPickUpDelay(Integer.MAX_VALUE);
-        entity.getPersistentData().putUUID(DELIVERY_OWNER, player.getUUID());
-        entity.getPersistentData().putString(DELIVERY_ITEM, kind);
-        player.level().addFreshEntity(entity);
+    /** Called by the meteor delivery when a parcel finishes hovering in front of the player. */
+    private static void onBlueParcelDelivered(Player player, String kind, ItemStack reward) {
+        CompoundTag data = player.getPersistentData();
+        boolean isRing = "ring".equals(kind);
+        if (data.getBoolean(isRing ? BLUE_RING_DELIVERED : BLUE_BATTERY_DELIVERED)) return;
+        giveOrDrop(player, reward);
+        data.putBoolean(isRing ? BLUE_RING_DELIVERED : BLUE_BATTERY_DELIVERED, true);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
+                SoundSource.PLAYERS, 0.8F, 1.55F);
+        player.sendSystemMessage(Component.literal("§bA Esperança entregou "
+                + (isRing ? "o Anel Azul." : "a Bateria Azul.")));
     }
 
-    /** Moves the two visible rewards to their owner and grants each exactly once. */
+    @SubscribeEvent
+    public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        MeteorDelivery.clear(event.getEntity().getUUID());
+        OathDisplay.clear(event.getEntity().getUUID());
+    }
+
+    /** Server tick: oath sequence, ring safety check and the meteor delivery. */
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide) return;
         Player player = event.player;
         CompoundTag data = player.getPersistentData();
 
-        int immunity = data.getInt(BLUE_IMMUNITY_TICKS);
-        if (immunity > 0) data.putInt(BLUE_IMMUNITY_TICKS, immunity - 1);
+        OathDisplay.tick(player);
+
+        // An active ring that left the Curios slot is switched off.
+        if (data.getBoolean(BLUE_RING_ACTIVE) && player.tickCount > 40 && player.tickCount % 20 == 0
+                && BlueLanternRingItem.findEquipped(player).isEmpty()) {
+            deactivateBlueRing(player, "§7O Anel Azul foi desativado: ele saiu do slot de anel da Curios.");
+        }
 
         if (!"blue".equals(data.getString(CHOSEN_KEY)) || !data.getBoolean(BLUE_DELIVERY_STARTED)
                 || data.getBoolean(BLUE_REWARD_KEY)) return;
 
         data.putInt(BLUE_DELIVERY_TICKS, data.getInt(BLUE_DELIVERY_TICKS) + 1);
+        MeteorDelivery.tick(player, CorpsTheme.BLUE, LanternsRevival::onBlueParcelDelivered);
+
+        // Delivery items that are no longer part of a running delivery are removed.
         AABB searchArea = player.getBoundingBox().inflate(64.0);
         for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class, searchArea, e ->
-                e.getPersistentData().hasUUID(DELIVERY_OWNER)
-                && e.getPersistentData().getUUID(DELIVERY_OWNER).equals(player.getUUID()))) {
-            String kind = item.getPersistentData().getString(DELIVERY_ITEM);
-            boolean delivered = "ring".equals(kind) ? data.getBoolean(BLUE_RING_DELIVERED)
-                    : "battery".equals(kind) && data.getBoolean(BLUE_BATTERY_DELIVERED);
-            if (delivered || (!"ring".equals(kind) && !"battery".equals(kind))) {
-                item.discard();
-                continue;
-            }
-
-            Vec3 target = player.position().add(0, Math.max(0.8, player.getBbHeight() * 0.65), 0);
-            Vec3 delta = target.subtract(item.position());
-            if (delta.lengthSqr() < 1.15 * 1.15) {
-                ItemStack reward = item.getItem().copy();
-                item.discard();
-                giveOrDrop(player, reward);
-                if ("ring".equals(kind)) {
-                    data.putBoolean(BLUE_RING_DELIVERED, true);
-                } else {
-                    data.putBoolean(BLUE_BATTERY_DELIVERED, true);
-                }
-                player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
-                        SoundSource.PLAYERS, 0.8F, 1.55F);
-                player.sendSystemMessage(Component.literal("§bA Esperança entregou "
-                        + ("ring".equals(kind) ? "o Anel Azul." : "a Bateria Azul.")));
-            } else {
-                item.setDeltaMovement(delta.normalize().scale(0.42));
-                item.hasImpulse = true;
-                if (player.level() instanceof ServerLevel serverLevel && serverLevel.getGameTime() % 2 == 0) {
-                    serverLevel.sendParticles(ParticleTypes.END_ROD, item.getX(), item.getY(), item.getZ(),
-                            2, 0.08, 0.08, 0.08, 0.005);
-                    serverLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER, item.getX(), item.getY(), item.getZ(),
-                            1, 0.04, 0.04, 0.04, 0.0);
-                }
-            }
+                e.getPersistentData().hasUUID(MeteorDelivery.OWNER_TAG)
+                && e.getPersistentData().getUUID(MeteorDelivery.OWNER_TAG).equals(player.getUUID())
+                && !MeteorDelivery.isTracked(player.getUUID(), e.getUUID()))) {
+            item.discard();
         }
 
-        // Recovery: if a reward entity unloads or disappears, safely deliver the missing item after 10 seconds.
+        // Recovery: if the delivery does not finish in 20 seconds, safely deliver the missing items.
         if (data.getInt(BLUE_DELIVERY_TICKS) >= DELIVERY_FALLBACK_TICKS) {
+            MeteorDelivery.clear(player.getUUID());
             if (!data.getBoolean(BLUE_RING_DELIVERED)) {
                 ItemStack ring = new ItemStack(ModItems.BLUE_LANTERN_RING.get());
                 BlueLanternRingItem.setEnergy(ring, BlueLanternRingItem.MAX_ENERGY);
@@ -335,50 +335,48 @@ public final class LanternsRevival {
         }
     }
 
-    /** Server-authoritative activation requested by the V key. The ring must be equipped in Curios. */
-    public static void activateBlueRingFromCurios(Player player) {
+    /** Server-authoritative toggle requested by the V key. The ring must be equipped in Curios to be switched on. */
+    public static void toggleBlueRingFromCurios(Player player) {
         if (player.level().isClientSide) return;
         CompoundTag data = player.getPersistentData();
         if (!"blue".equals(data.getString(CHOSEN_KEY))) {
             player.sendSystemMessage(Component.literal("§7Você ainda não foi escolhido pela Tropa Azul."));
             return;
         }
-        if (data.getInt(BLUE_IMMUNITY_TICKS) > 0) {
-            player.sendSystemMessage(Component.literal("§bO Anel Azul já está ativo."));
+        if (data.getBoolean(BLUE_RING_ACTIVE)) {
+            deactivateBlueRing(player, "§bAnel Azul desativado.");
             return;
         }
-        final boolean[] foundRing = {false};
-        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
-            handler.getStacksHandler("ring").ifPresent(slots -> {
-                for (int i = 0; i < slots.getSlots(); i++) {
-                    ItemStack ring = slots.getStacks().getStackInSlot(i);
-                    if (ring.getItem() instanceof BlueLanternRingItem) {
-                        foundRing[0] = true;
-                        int energy = BlueLanternRingItem.getEnergy(ring);
-                        if (energy < BlueLanternRingItem.ACTIVATION_COST) {
-                            player.sendSystemMessage(Component.literal("§cEnergia insuficiente! Recarregue o Anel Azul com a Bateria."));
-                            return;
-                        }
-                        BlueLanternRingItem.setEnergy(ring, energy - BlueLanternRingItem.ACTIVATION_COST);
-                        activateBlueRing(player);
-                        return;
-                    }
-                }
-            })
-        );
-        if (!foundRing[0]) player.sendSystemMessage(Component.literal("§7Equipe o Anel Azul no slot de anel da Curios para ativá-lo."));
+        ItemStack ring = BlueLanternRingItem.findEquipped(player);
+        if (ring.isEmpty()) {
+            player.sendSystemMessage(Component.literal("§7Equipe o Anel Azul no slot de anel da Curios para ativá-lo."));
+            return;
+        }
+        int energy = BlueLanternRingItem.getEnergy(ring);
+        if (energy < BlueLanternRingItem.ACTIVATION_COST) {
+            player.sendSystemMessage(Component.literal("§cEnergia insuficiente! Recarregue o Anel Azul com a Bateria."));
+            return;
+        }
+        BlueLanternRingItem.setEnergy(ring, energy - BlueLanternRingItem.ACTIVATION_COST);
+        activateBlueRing(player);
     }
 
-    /** Activates the ring for 10 seconds after the V key request is validated. */
     private static void activateBlueRing(Player player) {
-        player.getPersistentData().putInt(BLUE_IMMUNITY_TICKS, RING_IMMUNITY_TICKS);
-        player.sendSystemMessage(Component.literal("§bAnel Azul ativado! Proteção por 10 segundos. (100 de energia consumidos)"));
+        player.getPersistentData().putBoolean(BLUE_RING_ACTIVE, true);
+        player.sendSystemMessage(Component.literal("§bAnel Azul ativado! (" + BlueLanternRingItem.ACTIVATION_COST + " de energia consumidos)"));
         player.level().playSound(null, player.blockPosition(), SoundEvents.TOTEM_USE,
                 SoundSource.PLAYERS, 0.8F, 1.4F);
         if (player.level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.END_ROD, player.getX(),
                     player.getY() + player.getBbHeight() * 0.5, player.getZ(), 45, 0.65, 0.8, 0.65, 0.08);
         }
+    }
+
+    private static void deactivateBlueRing(Player player, String message) {
+        player.getPersistentData().putBoolean(BLUE_RING_ACTIVE, false);
+        player.sendSystemMessage(Component.literal(message));
+        player.level().playSound(null, player.blockPosition(), SoundEvents.BEACON_DEACTIVATE,
+                SoundSource.PLAYERS, 0.8F, 1.2F);
     }
 
     private static String[] findCorps(String id) { for (String[] corps : CORPS) if (corps[0].equals(id)) return corps; return CORPS[0]; }
