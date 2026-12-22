@@ -1,0 +1,1 @@
+package net.minecraftforge.event.entity.living; import net.minecraft.world.entity.Entity; public class LivingDeathEvent { public Source getSource(){return new Source();} public Entity getEntity(){return new Entity();} public static class Source { public Entity getEntity(){return new Entity();} } }

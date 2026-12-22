@@ -1,0 +1,1 @@
+package net.minecraft.nbt; public class CompoundTag { public int getInt(String k){return 0;} public void putInt(String k,int v){} public boolean getBoolean(String k){return false;} public void putBoolean(String k,boolean v){} public void putString(String k,String v){} public String getString(String k){return "";} }

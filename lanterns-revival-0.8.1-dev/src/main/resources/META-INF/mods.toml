@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+[[mods]]
+modId="lanterns_revival"
+version="0.8.1-dev"
+displayName="Lanterns Revival"
+authors="Lanterns Revival Community"
+description='''Standalone emotional-spectrum Lantern Corps mod for Minecraft 1.20.1 Forge. Independent project; does not require Foi1y's Lantern Corps.'''
+[[dependencies.lanterns_revival]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.lanterns_revival]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.lanterns_revival]]
+modId="curios"
+mandatory=true
+versionRange="[5.14.1,)"
+ordering="AFTER"
+side="BOTH"

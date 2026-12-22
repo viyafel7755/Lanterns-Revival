@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "lanterns_revival:item/blue_lantern_ring"
+  }
+}

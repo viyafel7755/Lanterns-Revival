@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "size": 1,
+  "order": 1,
+  "icon": "curios:slot/empty_ring_slot",
+  "use_native_gui": true,
+  "validators": ["curios:tag"]
+}
